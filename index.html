@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expedition live data</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f3; --surface: #ffffff; --line: #e3e3e1; --hover: #f6f7f8;
+  --ink: #191919; --ink-2: #666666; --series: #257de0; --wash: #257de01f;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --line: #2e2e2e; --hover: #202020;
+    --ink: #efefef; --ink-2: #9c9c9c; --series: #338ced; --wash: #338ced2b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111111; --surface: #191919; --line: #2e2e2e; --hover: #202020;
+  --ink: #efefef; --ink-2: #9c9c9c; --series: #338ced; --wash: #338ced2b;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 120px; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 1px; }
+header { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--line); padding: 10px 20px 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+h1 { font-size: 17px; margin: 0; }
+.state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-2); }
+.state[data-s="live"] i { background: var(--good); }
+.state[data-s="connecting"] i, .state[data-s="replay"] i, .state[data-s="no_vehicle"] i { background: var(--warning); }
+.state[data-s="no_adapter"] i, .state[data-s="error"] i, .state[data-s="offline"] i { background: var(--critical); }
+.muted { color: var(--ink-2); }
+.controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls input[type=search] { width: 170px; }
+.controls label { display: inline-flex; gap: 5px; align-items: center; }
+nav { display: flex; gap: 18px; overflow-x: auto; padding: 8px 0; }
+nav a { color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+nav a:hover { color: var(--ink); }
+main { padding: 16px 20px 60px; max-width: 1760px; margin: auto; }
+.banner { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warning); border-radius: 6px; padding: 9px 12px; margin-bottom: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.tile .n { font-size: 25px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.tile .n small { font-size: 14px; font-weight: 400; color: var(--ink-2); margin-left: 4px; }
+section h2 { font-size: 19px; margin: 28px 0 10px; }
+.cards { columns: 380px; column-gap: 14px; }
+.card { break-inside: avoid; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin: 0 0 14px; overflow: hidden; }
+.card h3 { font-size: 13px; font-weight: 600; margin: 0; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto; align-items: center; gap: 10px; width: 100%; padding: 5px 12px; border: 0; border-radius: 0; background: none; text-align: left; }
+.row:hover { background: var(--hover); }
+.row .name { overflow-wrap: anywhere; }
+.row .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; max-width: 190px; overflow-wrap: anywhere; }
+.row .val small { font-weight: 400; color: var(--ink-2); margin-left: 3px; }
+.raw .val { font-family: ui-monospace, monospace; font-weight: 400; font-size: 12px; }
+.tag { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+.tag.warning, .tag.critical { color: var(--ink); font-weight: 600; }
+.tag.warning { border-color: var(--warning); } .tag.critical { border-color: var(--critical); }
+.stale .val, .tile.stale .n { opacity: .45; }
+.age { display: none; font-size: 11px; color: var(--ink-2); font-weight: 400; }
+.stale .age { display: block; }
+svg { display: block; } svg text { fill: var(--ink-2); font-size: 11px; }
+.spark path, .chart .l { fill: none; stroke: var(--series); stroke-width: 1.5; stroke-linejoin: round; }
+.chart .l { stroke-width: 2; } .chart .a { fill: var(--wash); } .chart .g { stroke: var(--line); }
+.chart .x { stroke: var(--ink-2); stroke-dasharray: 3 3; } .chart circle { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.detail { padding: 6px 12px 12px; border-bottom: 1px solid var(--line); background: var(--hover); }
+.detail p { margin: 4px 0; } .tip { font-variant-numeric: tabular-nums; min-height: 20px; }
+#attention ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 640px) { header { position: static; } main, header { padding-left: 12px; padding-right: 12px; } .cards { columns: auto; } .controls { margin-left: 0; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Expedition live data</h1>
+    <span class="state" id="state" role="status"><i></i><span>Connecting</span></span>
+    <span class="muted" id="meta"></span>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Filter readings" aria-label="Filter readings">
+      <label><input type="checkbox" id="hideUnv"> Hide unverified</label>
+      <select id="units" aria-label="Units"><option value="us">US units</option><option value="si">Metric</option></select>
+      <select id="theme" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </div>
+  </div>
+  <nav id="nav" aria-label="Groups"></nav>
+</header>
+<main>
+  <div class="banner" id="notice" hidden></div>
+  <div class="banner" id="attention" hidden></div>
+  <div class="tiles" id="tiles"></div>
+  <div id="groups"></div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svgEl = (tag, at) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+const US = { "°C": ["°F", v => v * 1.8 + 32], "km/h": ["mph", v => v * .621371], "km": ["mi", v => v * .621371],
+  "kPa": ["psi", v => v * .1450377], "N·m": ["lb·ft", v => v * .7375621], "L/h": ["gal/h", v => v * .2641721], "g/s": ["lb/min", v => v * .1322774] };
+const SI = { "psi": ["kPa", v => v / .1450377] };
+const TILES = [["01.0c", "Engine speed"], ["01.0d", "Vehicle speed"], ["22.7e0.1e12", "Gear"], ["01.05", "Coolant"],
+  ["22.7e0.1e1c", "Trans. fluid"], ["22.7e0.0415", "Oil pressure"], ["01.42", "System voltage"], ["22.726.4028", "Battery charge"], ["01.2f", "Fuel level"]];
+const STATES = { live: "Live", connecting: "Connecting", starting: "Starting", no_adapter: "Adapter unplugged", no_vehicle: "Vehicle not answering", error: "Error", offline: "Server stopped" };
+
+const R = new Map(), H = new Map(), rows = new Map(), cards = new Map(), tiles = new Map();
+let skew = 0, units = store.get("units", "us"), open = null, status = { state: "starting" }, online = false;
+
+function conv(v, unit) { const m = (units === "us" ? US : SI)[unit]; return m ? [m[1](v), m[0]] : [v, unit]; }
+function digits(v, unit) { const a = Math.abs(v); if (unit === "V") return 2; if (["rpm", "mph", "km/h", "s", "raw", "events", "count"].includes(unit) || a >= 100) return 0; if (a >= 10) return 1; return unit ? 2 : 3; }
+function fmt(v, unit) { const n = Number.isInteger(v) && !unit ? 0 : digits(v, unit); return v.toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n }); }
+function show(r) {
+  if (r.value == null) return ["No value", ""];
+  if (r.kind === "number") { const [v, u] = conv(r.value, r.unit); return [fmt(v, u), u]; }
+  if (r.kind === "bool") return [r.value ? "Yes" : "No", ""];
+  return [String(r.value), r.unit || ""];
+}
+const age = r => Date.now() / 1000 + skew - r.t;
+const limit = r => Math.max(5, r.period * 3 + 10 * (r.tier !== "fast"));
+const isStale = r => !online || status.state !== "live" || age(r) > limit(r);
+const ago = s => s < 90 ? Math.round(s) + " s ago" : s < 5400 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago";
+function setVal(node, r) { const [v, u] = show(r); node.firstChild.textContent = v; node.children[0].textContent = u; }
+function valNode(cls) { const n = el("span", cls); n.append("", el("small")); return n; }
+
+function buildGroups(groups) {
+  $("groups").replaceChildren(); $("nav").replaceChildren(); $("tiles").replaceChildren(); rows.clear(); cards.clear(); tiles.clear(); open = null;
+  for (const [id, label] of TILES) {
+    const t = el("div", "tile"), n = valNode("n"); t.hidden = true;
+    t.append(el("div", "muted", label), n, el("span", "age")); $("tiles").append(t); tiles.set(id, { t, n });
+  }
+  for (const [g, subs] of groups) {
+    const s = el("section"), box = el("div", "cards"), a = el("a", "", g); s.id = "g-" + g.replace(/\W+/g, "-"); a.href = "#" + s.id; s.hidden = true;
+    s.append(el("h2", "", g), box); $("groups").append(s); $("nav").append(a);
+    for (const sub of subs) { const c = el("div", "card"); c.hidden = true; c.append(el("h3", "", sub)); box.append(c); cards.set(g + "|" + sub, { c, s }); }
+  }
+}
+function rowFor(r) {
+  let x = rows.get(r.id); if (x) return x;
+  const card = cards.get(r.group + "|" + r.sub); if (!card) return null;
+  const b = el("button", "row" + (r.kind === "raw" ? " raw" : "")), name = el("span", "name", r.name), sp = el("span", "spark"), v = valNode("val"), a = el("span", "age");
+  b.type = "button"; b.setAttribute("aria-expanded", "false"); v.append(a); b.append(name, sp, v);
+  if (r.confidence === "unverified") { const t = el("span", "tag", "unverified"); t.title = "The meaning or formula is not confirmed for this vehicle"; name.append(t); }
+  const st = el("span", "tag"); st.hidden = true; name.append(st);
+  b.onclick = () => toggle(r.id); card.c.append(b);
+  const twin = [...rows.values()].filter(y => y.card === card && y.label === r.name);
+  for (const y of twin) if (!y.code) name2(y, y.id);
+  x = { id: r.id, label: r.name, name, b, sp, v, a, st, card, drawn: 0, seen: true }; rows.set(r.id, x); io.observe(b); b._x = x; if (twin.length) name2(x, r.id); return x;
+}
+// Two readings with the same name in one card: show which request each one comes from.
+function name2(x, id) { x.code = true; x.name.firstChild.after(el("span", "muted", " (" + id.split(".").slice(id.startsWith("22") ? 2 : 0).join(" ").toUpperCase() + ")")); }
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.target._x) e.target._x.seen = e.isIntersecting; }));
+
+function path(pts, w, h, lo, hi, t0, t1, pad = 2) {
+  const X = t => (t - t0) / (t1 - t0 || 1) * w, Y = v => h - pad - (v - lo) / (hi - lo || 1) * (h - 2 * pad);
+  return { X, Y, d: pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("") };
+}
+function spark(x, id) {
+  const h = H.get(id); if (!h || h.length < 3) return;
+  let lo = Infinity, hi = -Infinity; for (const p of h) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+  if (lo === hi) { x.sp.replaceChildren(); return; }
+  const s = svgEl("svg", { width: 70, height: 20, "aria-hidden": "true" });
+  s.append(svgEl("path", { d: path(h, 70, 20, lo, hi, h[0][0], h.at(-1)[0]).d })); x.sp.replaceChildren(s);
+}
+function toggle(id) {
+  if (open) { open.box.remove(); rows.get(open.id)?.b.setAttribute("aria-expanded", "false"); if (open.id === id) { open = null; return; } }
+  const x = rows.get(id), r = R.get(id), box = el("div", "detail"), tip = el("div", "tip"), plot = el("div", "chart");
+  box.append(plot, tip); if (r.note) box.append(el("p", "", r.note));
+  box.append(el("p", "muted", "Source: " + (r.source || "not recorded") + ". Request: " + id.toUpperCase().replaceAll(".", " ")));
+  x.b.after(box); x.b.setAttribute("aria-expanded", "true"); open = { id, box, plot, tip, at: null }; drawChart();
+  plot.onpointermove = e => { open.at = e.clientX - plot.getBoundingClientRect().left; drawChart(); };
+  plot.onpointerleave = () => { open.at = null; drawChart(); };
+}
+function drawChart() {
+  if (!open) return; const r = R.get(open.id), raw = H.get(open.id);
+  if (r.kind !== "number" || !raw || raw.length < 2) { open.plot.replaceChildren(); open.tip.textContent = r.kind === "number" ? "The chart appears after a few updates." : ""; return; }
+  const unit = conv(0, r.unit)[1], pts = raw.map(p => [p[0], conv(p[1], r.unit)[0]]), W = open.plot.clientWidth || 340, L = 48, w = W - L - 8, h = 110;
+  let lo = Infinity, hi = -Infinity, sum = 0; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); sum += p[1]; }
+  const min = lo, max = hi; if (lo === hi) { const d = Math.abs(lo) * .05 || 1; lo -= d; hi += d; }
+  const t0 = pts[0][0], t1 = pts.at(-1)[0], P = path(pts, w, h, lo, hi, t0, t1, 6), s = svgEl("svg", { width: W, height: h + 18, role: "img", "aria-label": r.name + " over time" }), g = svgEl("g", { transform: `translate(${L} 0)` });
+  for (const v of [lo, (lo + hi) / 2, hi]) { g.append(svgEl("line", { class: "g", x1: 0, x2: w, y1: P.Y(v), y2: P.Y(v) })); const t = svgEl("text", { x: -6, y: P.Y(v) + 4, "text-anchor": "end" }); t.textContent = fmt(v, unit); g.append(t); }
+  g.append(svgEl("path", { class: "a", d: P.d + `L${w} ${h}L0 ${h}Z` }), svgEl("path", { class: "l", d: P.d }));
+  const a = svgEl("text", { x: 0, y: h + 14 }), b = svgEl("text", { x: w, y: h + 14, "text-anchor": "end" }); a.textContent = ago(t1 - t0); b.textContent = "latest"; g.append(a, b);
+  if (open.at != null) {
+    const t = t0 + Math.min(1, Math.max(0, (open.at - L) / w)) * (t1 - t0); let k = pts[0]; for (const p of pts) if (Math.abs(p[0] - t) < Math.abs(k[0] - t)) k = p;
+    g.append(svgEl("line", { class: "x", x1: P.X(k[0]), x2: P.X(k[0]), y1: 0, y2: h }), svgEl("circle", { cx: P.X(k[0]), cy: P.Y(k[1]), r: 4 }));
+    open.tip.textContent = `${fmt(k[1], unit)} ${unit} at ${new Date(k[0] * 1000).toLocaleTimeString()}`;
+  } else open.tip.textContent = `Low ${fmt(min, unit)}, average ${fmt(sum / pts.length, unit)}, high ${fmt(max, unit)} ${unit}`;
+  s.append(g); open.plot.replaceChildren(s);
+}
+function paint(r) {
+  const x = rowFor(r); if (!x) return; setVal(x.v, r);
+  const bad = r.status === "warning" || r.status === "critical"; x.st.hidden = !bad;
+  if (bad) { x.st.className = "tag " + r.status; x.st.textContent = r.status === "critical" ? "✖ Critical" : "⚠ Warning"; }
+  const t = tiles.get(r.id); if (t) { t.t.hidden = false; setVal(t.n, r); }
+}
+function filter() {
+  const q = $("q").value.trim().toLowerCase(), hide = $("hideUnv").checked;
+  for (const { c, s } of cards.values()) { c.hidden = true; s.hidden = true; }
+  for (const [id, x] of rows) {
+    const r = R.get(id), ok = !(hide && r.confidence === "unverified") && (!q || (r.group + " " + r.sub + " " + r.name + " " + r.note + " " + id).toLowerCase().includes(q));
+    x.b.hidden = !ok; if (open?.id === id) open.box.hidden = !ok; if (ok) { x.card.c.hidden = false; x.card.s.hidden = false; }
+  }
+}
+function paintStatus() {
+  const s = online ? status.state : "offline", rep = status.replay && s === "live"; $("state").dataset.s = rep ? "replay" : s;
+  $("state").lastChild.textContent = rep ? "Replay" : STATES[s] || s;
+  $("meta").textContent = online && s === "live" ? `${status.voltage != null ? status.voltage.toFixed(1) + " V at the port, " : ""}${status.rate} updates/s, ${R.size} readings` : "";
+  const msg = rep ? "Recorded data from 2026-12-26, not the vehicle's current state. It combines a parked and a driving capture, so readings may not match each other." : s === "offline" ? "The dashboard server is not running. Start it with: python3 server.py" : s !== "live" ? status.detail : "";
+  $("notice").hidden = !msg; $("notice").textContent = msg;
+}
+function tick() {
+  for (const [id, x] of rows) { const r = R.get(id), st = isStale(r); x.b.classList.toggle("stale", st); if (st) x.a.textContent = ago(age(r)); if (x.seen && !x.b.hidden && r.kind === "number") spark(x, id); }
+  for (const [id, { t }] of tiles) { const r = R.get(id); if (!r) continue; const st = isStale(r); t.classList.toggle("stale", st); t.lastChild.textContent = ago(age(r)); }
+  const bad = [...R.values()].filter(r => r.status === "warning" || r.status === "critical"), box = $("attention"); box.hidden = !bad.length;
+  if (bad.length) { const ul = el("ul"); for (const r of bad) { const [v, u] = show(r); ul.append(el("li", "", `${r.name}: ${v} ${u}`.trim() + (isStale(r) ? ` (last read ${ago(age(r))})` : ""))); } box.replaceChildren(el("strong", "", "⚠ Needs attention"), ul); }
+  paintStatus(); drawChart();
+}
+function receive(m) {
+  online = true; skew = m.now - Date.now() / 1000; status = m.status;
+  if (m.groups) { R.clear(); H.clear(); buildGroups(m.groups); for (const k in m.history) H.set(k, m.history[k]); }
+  const before = rows.size;
+  for (const r of m.readings) {
+    R.set(r.id, r); paint(r);
+    if (r.kind === "number" && r.value != null && !m.groups) { let h = H.get(r.id); if (!h) H.set(r.id, h = []); if (!h.length || r.t - h.at(-1)[0] >= .5) h.push([r.t, r.value]); while (h.length && r.t - h[0][0] > 300) h.shift(); }
+  }
+  if (rows.size !== before || m.groups) filter(); paintStatus();
+}
+function connect() { const es = new EventSource("/events"); es.onmessage = e => receive(JSON.parse(e.data)); es.onerror = () => { online = false; tick(); if (es.readyState === 2) setTimeout(connect, 3000); }; }
+$("q").oninput = $("hideUnv").onchange = filter;
+$("units").value = units; $("units").onchange = e => { units = e.target.value; store.set("units", units); R.forEach(paint); drawChart(); };
+const theme = t => t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme;
+$("theme").value = store.get("theme", ""); theme($("theme").value); $("theme").onchange = e => { theme(e.target.value); store.set("theme", e.target.value); };
+setInterval(tick, 1000); connect();
+</script>
+</body>
+</html>
