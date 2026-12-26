@@ -49,4 +49,6 @@ Built with Claude Code and OpenAI Codex.
 
 Changes made: kept only the signals this vehicle answered, merged the two sets, removed duplicate definitions, and kept only each signal's name, format and source. The adapted file is shared under the same CC BY-SA 4.0 license.
 
-No license has been chosen for the rest of the code yet.
+## License
+
+MIT, see [LICENSE](LICENSE). This covers everything except `obdb_signals.json`, which stays under CC BY-SA 4.0 as described above.
